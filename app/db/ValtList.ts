@@ -28,6 +28,6 @@ export default class ValtList {
             return [];
         }
 
-        return this.items.slice(normalizedStart, normalizedStop);
+        return this.items.slice(normalizedStart, normalizedStop + 1);
     }
 }
