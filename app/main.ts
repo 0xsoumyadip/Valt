@@ -143,12 +143,12 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
           connection.write(RESLEncoder.error("ERROR wrong number of arguments."))
         }
 
-        const value = db.lrange(String(parts[1].value), Number(parts[2].value), Number(parts[3].value));
+        const value = db.lrange(String(parts[1].value), Number(parts[2].value), Number(parts[3].value)) ?? [];
         if(value === null){
           throw new Error("Value not found.")
         }
 
-       connection.write(RESLEncoder.array(value ?? []))
+       connection.write(RESLEncoder.array(value))
         return;
       }
       default:
