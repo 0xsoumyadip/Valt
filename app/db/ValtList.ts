@@ -2,7 +2,6 @@ export default class ValtList {
     private items: string[] = [];
 
     rpush(...value: string[]): number {
-        console.log("list", value);
         this.items.push(...value);
         return this.items.length;
     }

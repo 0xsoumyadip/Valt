@@ -76,12 +76,7 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
           return;
         }
 
-        db.set(
-          String(parts[1].value),
-          String(parts[2].value),
-          ttlCommand,
-          ttl,
-        );
+        db.set(String(parts[1].value), String(parts[2].value), ttlCommand, ttl);
         connection.write(RESLEncoder.simple("OK"));
         return;
       }
@@ -101,10 +96,19 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
         if (parts.length < 2) {
           connection.write(
             RESLEncoder.error("ERROR worng number of arguments"),
-        );
+          );
         }
-        const value = db.rpush(String(parts[1].value), String(parts[2].value));
-        console.log(db);
+      
+        let inputs: string[] = [];
+        for(let i=2; i<parts.length; i++) {
+          inputs.push(String(parts[i].value));
+        }
+        const data = String(RESLEncoder.array(inputs));
+        console.log(data);
+        if(data === undefined) {
+          throw new Error("Data is undefined")
+        }
+        const value = db.rpush(String(parts[1].value), data);
         connection.write(RESLEncoder.integer(value));
         return;
       }
@@ -118,12 +122,21 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
 
         const datas = db.lrange(String(parts[1].value), 0, -1);
         datas?.map((data) => {
-          if(data === String(parts[2].value)){
+          if (data === String(parts[2].value)) {
             connection.write("");
           }
-        })
-        
-        const value = db.lpush(String(parts[1].value), String(parts[2].value));
+        });
+
+        let inputs: string[] = [];
+        for(let i=2; i<parts.length; i++) {
+          inputs.push(String(parts[i].value));
+        }
+        const data = String(RESLEncoder.array(inputs));
+        console.log(data);
+        if(data === undefined) {
+          throw new Error("Data is undefined")
+        }
+        const value = db.rpush(String(parts[1].value), data);
         connection.write(RESLEncoder.integer(value));
         return;
       }
