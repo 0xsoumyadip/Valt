@@ -93,22 +93,19 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
       }
 
       case "RPUSH": {
-        if (parts.length < 2) {
+        if (parts.length < 3) {
           connection.write(
-            RESLEncoder.error("ERROR worng number of arguments"),
+            RESLEncoder.error("ERR wrong number of arguments for 'rpush' command"),
           );
+          return;
         }
-      
-        let inputs: string[] = [];
-        for(let i=2; i<parts.length; i++) {
-          inputs.push(String(parts[i].value));
+
+        const key = String(parts[1].value);
+        const values: string[] = [];
+        for (let i = 2; i < parts.length; i++) {
+          values.push(String(parts[i].value));
         }
-        const data = String(RESLEncoder.array(inputs));
-        console.log(data);
-        if(data === undefined) {
-          throw new Error("Data is undefined")
-        }
-        const value = db.rpush(String(parts[1].value), data);
+        const value = db.rpush(key, ...values);
         connection.write(RESLEncoder.integer(value));
         return;
       }
