@@ -148,10 +148,6 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
           throw new Error("Value not found.")
         }
 
-        if(value.length === 0) {
-          connection.write("*0\r\n");
-        }
-
        connection.write(RESLEncoder.array(value ?? []))
         return;
       }
