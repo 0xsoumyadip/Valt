@@ -29,16 +29,17 @@ export class DB {
 
   get(key: string): string | null {
     const data = this.storage.get(key);
-    
-    if(data === undefined) {
-        return null;
+
+    if (data === undefined) {
+      return null;
     }
 
-    if(typeof data === "object" && "ttl" in data){
-        if(data.ttl !== null && Date.now() >= data.ttl){
-            this.delete(key);
-        }
-        return "value" in data ? data.value : null;
+    if (typeof data === "object" && "ttl" in data) {
+      if (data.ttl !== null && Date.now() >= data.ttl) {
+        this.delete(key);
+        return null;
+      }
+      return "value" in data ? data.value : null;
     }
 
     return null;
@@ -82,15 +83,17 @@ export class DB {
     return list.lpush(...value);
   }
 
-  lrange(key: string, start: number, stop: number):string[] | null {
+  lrange(key: string, start: number, stop: number): string[] | null {
     const entry = this.storage.get(key);
 
-    if(entry === undefined) {
-        return null;
+    if (entry === undefined) {
+      return null;
     }
 
-    if(!(entry instanceof ValtList)) {
-        throw new Error("WRONGTYPE Operation against a key holding the wrong type of value")
+    if (!(entry instanceof ValtList)) {
+      throw new Error(
+        "WRONGTYPE Operation against a key holding the wrong type of value",
+      );
     }
 
     return entry.lrange(start, stop);
