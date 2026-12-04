@@ -173,12 +173,6 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
 
         const values = db.lrange(String(parts[1].value), 0, -1) ?? [];
 
-        if(values.length === 0) {
-          connection.write(
-            RESLEncoder.error("ERROR no list found with this key")
-          )
-        }
-
         connection.write(RESLEncoder.integer(values.length));
         return;
       }
