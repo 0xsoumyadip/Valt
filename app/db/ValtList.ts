@@ -7,7 +7,7 @@ export default class ValtList {
     }
 
     lpush(...value: string[]): number {
-        this.items.unshift(...value);
+        this.items.unshift(...[...value].reverse());
         return this.items.length;
     }
 

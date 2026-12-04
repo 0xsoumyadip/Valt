@@ -95,10 +95,19 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
       case "RPUSH": {
         if (parts.length < 3) {
           connection.write(
-            RESLEncoder.error("ERR wrong number of arguments for 'rpush' command"),
+            RESLEncoder.error(
+              "ERR wrong number of arguments for 'rpush' command",
+            ),
           );
           return;
         }
+
+        const datas = db.lrange(String(parts[1].value), 0, -1);
+        datas?.map((data) => {
+          if (data === String(parts[2].value)) {
+            connection.write("");
+          }
+        });
 
         const key = String(parts[1].value);
         const values: string[] = [];
@@ -124,31 +133,34 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
           }
         });
 
-        let inputs: string[] = [];
-        for(let i=2; i<parts.length; i++) {
-          inputs.push(String(parts[i].value));
+        const key = String(parts[1].value);
+        const values: string[] = [];
+        for (let i = 2; i < parts.length; i++) {
+          values.push(String(parts[i].value));
         }
-        const data = String(RESLEncoder.array(inputs));
-        console.log(data);
-        if(data === undefined) {
-          throw new Error("Data is undefined")
-        }
-        const value = db.rpush(String(parts[1].value), data);
+        const value = db.lpush(key, ...values);
         connection.write(RESLEncoder.integer(value));
         return;
       }
 
       case "LRANGE": {
-        if(parts.length !== 4){
-          connection.write(RESLEncoder.error("ERROR wrong number of arguments."))
+        if (parts.length !== 4) {
+          connection.write(
+            RESLEncoder.error("ERROR wrong number of arguments."),
+          );
         }
 
-        const value = db.lrange(String(parts[1].value), Number(parts[2].value), Number(parts[3].value)) ?? [];
-        if(value === null){
-          throw new Error("Value not found.")
+        const value =
+          db.lrange(
+            String(parts[1].value),
+            Number(parts[2].value),
+            Number(parts[3].value),
+          ) ?? [];
+        if (value === null) {
+          throw new Error("Value not found.");
         }
 
-       connection.write(RESLEncoder.array(value))
+        connection.write(RESLEncoder.array(value));
         return;
       }
       default:
