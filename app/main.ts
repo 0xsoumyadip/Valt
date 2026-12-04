@@ -175,7 +175,7 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
 
         if(values.length === 0) {
           connection.write(
-            RESLEncoder.integer(0)
+            RESLEncoder.error("ERROR no list found with this key")
           )
         }
 
