@@ -163,6 +163,25 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
         connection.write(RESLEncoder.array(value));
         return;
       }
+
+      case "LLEN": {
+        if(parts.length !== 2) {
+          connection.write(
+            RESLEncoder.error("ERROR worng number of arguments")
+          )
+        }
+
+        const values = db.lrange(String(parts[1].value), 0, -1) ?? [];
+
+        if(values.length === 0) {
+          connection.write(
+            RESLEncoder.integer(0)
+          )
+        }
+
+        connection.write(RESLEncoder.integer(values.length));
+        return;
+      }
       default:
         connection.write(RESLEncoder.simple("wrong argument"));
     }

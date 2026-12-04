@@ -51,7 +51,6 @@ export class DB {
 
   rpush(key: string, ...value: string[]): number {
     let list = this.storage.get(key);
-    console.log("map: ", value);
     if (list === undefined) {
       list = new ValtList();
       this.storage.set(key, list);
