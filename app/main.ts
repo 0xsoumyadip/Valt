@@ -156,9 +156,6 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
             Number(parts[2].value),
             Number(parts[3].value),
           ) ?? [];
-        if (value === null) {
-          throw new Error("Value not found.");
-        }
 
         connection.write(RESLEncoder.array(value));
         return;
@@ -174,6 +171,19 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
         const values = db.lrange(String(parts[1].value), 0, -1) ?? [];
 
         connection.write(RESLEncoder.integer(values.length));
+        return;
+      }
+
+      case "LPOP": {
+        if(parts.length !== 2) {
+          connection.write(
+            RESLEncoder.error("ERROR wrong number of arguments")
+          )
+        }
+
+        const response = db.lpop(String(parts[1].value));
+
+        connection.write(RESLEncoder.bulk(response));
         return;
       }
       default:

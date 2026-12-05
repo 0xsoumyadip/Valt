@@ -30,4 +30,10 @@ export default class ValtList {
 
         return this.items.slice(normalizedStart, normalizedStop + 1);
     }
+
+    lpop() {
+        const value = this.items[0];
+        this.items.shift();
+        return value;
+    }
 }
