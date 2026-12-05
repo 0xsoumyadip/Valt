@@ -32,7 +32,7 @@ export default class ValtList {
     }
 
     lpop(itemNumber: number | null = null) {
-        if(itemNumber) {
+        if(itemNumber !== null) {
             const removeItems = this.items.splice(0, itemNumber);
             return removeItems;
         }
