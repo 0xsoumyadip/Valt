@@ -51,7 +51,6 @@ export class DB {
 
   rpush(key: string, ...value: string[]): number {
     let list = this.storage.get(key);
-    console.log("map: ", value);
     if (list === undefined) {
       list = new ValtList();
       this.storage.set(key, list);
@@ -97,5 +96,21 @@ export class DB {
     }
 
     return entry.lrange(start, stop);
+  }
+
+  lpop(key: string) {
+    const entry = this.storage.get(key);
+
+    if(entry === undefined) {
+      return null;
+    }
+
+    if(!(entry instanceof ValtList)) {
+      throw new Error(
+        "WRONGTPE Operation against a key holding no value"
+      )
+    }
+
+    return entry.lpop();
   }
 }
