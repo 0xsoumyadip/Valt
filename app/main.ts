@@ -175,15 +175,21 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
       }
 
       case "LPOP": {
-        if(parts.length !== 2) {
+        if(parts.length <= 2) {
           connection.write(
             RESLEncoder.error("ERROR wrong number of arguments")
           )
         }
 
-        const response = db.lpop(String(parts[1].value));
+        const response = db.lpop(String(parts[1].value ), Number(parts[2].value)) ?? [];
 
-        connection.write(RESLEncoder.bulk(response));
+        if(typeof response === "string") {
+          connection.write(RESLEncoder.bulk(response));
+          return ;
+        }
+
+        connection.write(RESLEncoder.array(response));
+
         return;
       }
       default:

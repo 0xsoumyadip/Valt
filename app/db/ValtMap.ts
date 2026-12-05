@@ -98,7 +98,7 @@ export class DB {
     return entry.lrange(start, stop);
   }
 
-  lpop(key: string) {
+  lpop(key: string, itemNumber: number | null = null) {
     const entry = this.storage.get(key);
 
     if(entry === undefined) {
@@ -111,6 +111,6 @@ export class DB {
       )
     }
 
-    return entry.lpop();
+    return entry.lpop(itemNumber);
   }
 }

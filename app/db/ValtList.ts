@@ -31,7 +31,11 @@ export default class ValtList {
         return this.items.slice(normalizedStart, normalizedStop + 1);
     }
 
-    lpop() {
+    lpop(itemNumber: number | null = null) {
+        if(itemNumber) {
+            const removeItems = this.items.splice(0, itemNumber);
+            return removeItems;
+        }
         const value = this.items[0];
         this.items.shift();
         return value;
