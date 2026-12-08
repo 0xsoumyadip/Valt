@@ -7,9 +7,14 @@ type MapProps = {
 
 type ValtValue = string | ValtList | MapProps;
 
+type BLPopWaiter = {
+  resolve: (value: [string, string] | null) => void;
+  timer?: ReturnType<typeof setTimeout>;
+};
+
 export class DB {
   storage = new Map<string, ValtValue>();
-  waiting = new Map<string, Array<(value: [string, string]) => void>>();
+  waiting = new Map<string, BLPopWaiter[]>();
 
   set(
     key: string,
@@ -119,7 +124,7 @@ export class DB {
     return entry.lpop(itemNumber);
   }
 
-  blpop(key: string): Promise<[string, string]> {
+  blpop(key: string, timeout: number): Promise<[string, string] | null> {
     const entry = this.storage.get(key);
 
     if (entry instanceof ValtList) {
@@ -133,10 +138,32 @@ export class DB {
       );
     }
 
-    return new Promise<[string, string]>((resolve) => {
+    return new Promise<[string, string] | null>((resolve) => {
+      const waiter: BLPopWaiter = { resolve };
       const queue = this.waiting.get(key) || [];
 
-      queue.push(resolve);
+      if (timeout > 0) {
+        waiter.timer = setTimeout(() => {
+          const waitingQueue = this.waiting.get(key);
+          if (!waitingQueue) {
+            return;
+          }
+
+          const index = waitingQueue.indexOf(waiter);
+          if (index === -1) {
+            return;
+          }
+
+          waitingQueue.splice(index, 1);
+          if (waitingQueue.length === 0) {
+            this.waiting.delete(key);
+          }
+
+          resolve(null);
+        }, timeout * 1000);
+      }
+
+      queue.push(waiter);
       this.waiting.set(key, queue);
     });
   }
@@ -152,13 +179,19 @@ export class DB {
       return;
     }
 
-    const value = entry.lpop();
-    if (value === undefined) {
-      return;
+    while (queue.length > 0) {
+      const value = entry.lpop();
+      if (value === undefined) {
+        break;
+      }
+
+      const waiter = queue.shift();
+      if (waiter) {
+        clearTimeout(waiter.timer);
+        waiter.resolve([key, value]);
+      }
     }
 
-    const resolve = queue.shift();
-    resolve?.([key, value]);
     if (queue.length === 0) {
       this.waiting.delete(key);
     }

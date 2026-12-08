@@ -208,15 +208,29 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
       }
 
       case "BLPOP": {
-        if(parts.length !== 3) {
+        if (parts.length !== 3) {
           connection.write(
-            RESLEncoder.error("ERROR wrong number of argument")
-          )
+            RESLEncoder.error("ERR wrong number of arguments for 'blpop' command"),
+          );
+          return;
         }
 
         const key = String(parts[1].value);
-        const response = await db.blpop(key);
-        connection.write(RESLEncoder.array(response));
+        const timeoutValue = String(parts[2].value);
+        const timeout = Number(timeoutValue);
+        if (timeoutValue.trim() === "" || !Number.isFinite(timeout)) {
+          connection.write(
+            RESLEncoder.error("ERR timeout is not a float or out of range"),
+          );
+          return;
+        }
+        if (timeout < 0) {
+          connection.write(RESLEncoder.error("ERR timeout is negative"));
+          return;
+        }
+
+        const response = await db.blpop(key, timeout);
+        connection.write(response === null ? "*-1\r\n" : RESLEncoder.array(response));
         return;
       }
       default:
