@@ -23,7 +23,7 @@ setInterval(() => {
 const server: net.Server = net.createServer((connection: net.Socket) => {
   const parser = new RESPParser();
 
-  parser.on("message", (message) => {
+  parser.on("message", async (message) => {
     if (message.type !== "array" || !message.value?.length) {
       connection.write(RESLEncoder.error("ERR invalid command"));
       return;
@@ -175,15 +175,62 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
       }
 
       case "LPOP": {
-        if(parts.length !== 2) {
+        if (parts.length < 2 || parts.length > 3) {
           connection.write(
-            RESLEncoder.error("ERROR wrong number of arguments")
-          )
+            RESLEncoder.error("ERROR wrong number of arguments"),
+          );
+          return;
         }
 
-        const response = db.lpop(String(parts[1].value));
+        const key = String(parts[1].value);
+        const count = parts.length === 3 ? Number(parts[2].value) : null;
 
-        connection.write(RESLEncoder.bulk(response));
+        if (count !== null && (!Number.isInteger(count) || count < 0)) {
+          connection.write(
+            RESLEncoder.error("ERR value is not an integer or out of range"),
+          );
+          return;
+        }
+
+        const response = db.lpop(key, count);
+
+        if (count === null) {
+          connection.write(
+            RESLEncoder.bulk(typeof response === "string" ? response : null),
+          );
+          return;
+        }
+
+        connection.write(
+          RESLEncoder.array(Array.isArray(response) ? response : []),
+        );
+        return;
+      }
+
+      case "BLPOP": {
+        if (parts.length !== 3) {
+          connection.write(
+            RESLEncoder.error("ERR wrong number of arguments for 'blpop' command"),
+          );
+          return;
+        }
+
+        const key = String(parts[1].value);
+        const timeoutValue = String(parts[2].value);
+        const timeout = Number(timeoutValue);
+        if (timeoutValue.trim() === "" || !Number.isFinite(timeout)) {
+          connection.write(
+            RESLEncoder.error("ERR timeout is not a float or out of range"),
+          );
+          return;
+        }
+        if (timeout < 0) {
+          connection.write(RESLEncoder.error("ERR timeout is negative"));
+          return;
+        }
+
+        const response = await db.blpop(key, timeout);
+        connection.write(response === null ? "*-1\r\n" : RESLEncoder.array(response));
         return;
       }
       default:
