@@ -9,6 +9,7 @@ type ValtValue = string | ValtList | MapProps;
 
 export class DB {
   storage = new Map<string, ValtValue>();
+  waiting = new Map<string, Array<(value: [string, string]) => void>>();
 
   set(
     key: string,
@@ -62,7 +63,9 @@ export class DB {
       );
     }
 
-    return list.rpush(...value);
+    const length = list.rpush(...value);
+    this.notifyWaiting(key);
+    return length;
   }
 
   lpush(key: string, ...value: string[]): number {
@@ -79,7 +82,9 @@ export class DB {
       );
     }
 
-    return list.lpush(...value);
+    const length = list.lpush(...value);
+    this.notifyWaiting(key);
+    return length;
   }
 
   lrange(key: string, start: number, stop: number): string[] | null {
@@ -112,5 +117,50 @@ export class DB {
     }
 
     return entry.lpop(itemNumber);
+  }
+
+  blpop(key: string): Promise<[string, string]> {
+    const entry = this.storage.get(key);
+
+    if (entry instanceof ValtList) {
+      const value = entry.lpop();
+      if (value !== undefined) {
+        return Promise.resolve([key, value]);
+      }
+    } else if (entry !== undefined) {
+      throw new Error(
+        "WRONGTYPE Operation against a key holding the wrong type of value",
+      );
+    }
+
+    return new Promise<[string, string]>((resolve) => {
+      const queue = this.waiting.get(key) || [];
+
+      queue.push(resolve);
+      this.waiting.set(key, queue);
+    });
+  }
+
+  private notifyWaiting(key: string) {
+    const queue = this.waiting.get(key);
+    if (!queue?.length) {
+      return;
+    }
+
+    const entry = this.storage.get(key);
+    if (!(entry instanceof ValtList)) {
+      return;
+    }
+
+    const value = entry.lpop();
+    if (value === undefined) {
+      return;
+    }
+
+    const resolve = queue.shift();
+    resolve?.([key, value]);
+    if (queue.length === 0) {
+      this.waiting.delete(key);
+    }
   }
 }

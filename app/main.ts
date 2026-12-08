@@ -23,7 +23,7 @@ setInterval(() => {
 const server: net.Server = net.createServer((connection: net.Socket) => {
   const parser = new RESPParser();
 
-  parser.on("message", (message) => {
+  parser.on("message", async (message) => {
     if (message.type !== "array" || !message.value?.length) {
       connection.write(RESLEncoder.error("ERR invalid command"));
       return;
@@ -204,6 +204,19 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
         connection.write(
           RESLEncoder.array(Array.isArray(response) ? response : []),
         );
+        return;
+      }
+
+      case "BLPOP": {
+        if(parts.length !== 3) {
+          connection.write(
+            RESLEncoder.error("ERROR wrong number of argument")
+          )
+        }
+
+        const key = String(parts[1].value);
+        const response = await db.blpop(key);
+        connection.write(RESLEncoder.array(response));
         return;
       }
       default:
