@@ -9,11 +9,9 @@ setInterval(() => {
 
   for (const [key, entry] of db.storage) {
     if (
-      entry !== undefined &&
-      typeof entry === "object" &&
-      "ttl" in entry &&
-      entry.ttl !== null &&
-      now >= entry.ttl
+      entry.type === "string" &&
+      entry.value.ttl !== null &&
+      now >= entry.value.ttl
     ) {
       db.delete(key);
     }
@@ -187,7 +185,7 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
 
         if (count !== null && (!Number.isInteger(count) || count < 0)) {
           connection.write(
-            RESLEncoder.error("ERR value is not an integer or out of range"),
+            RESLEncoder.error("ERROR value is not an integer or out of range"),
           );
           return;
         }
@@ -210,7 +208,7 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
       case "BLPOP": {
         if (parts.length !== 3) {
           connection.write(
-            RESLEncoder.error("ERR wrong number of arguments for 'blpop' command"),
+            RESLEncoder.error("ERROR wrong number of arguments for 'blpop' command"),
           );
           return;
         }
@@ -231,6 +229,21 @@ const server: net.Server = net.createServer((connection: net.Socket) => {
 
         const response = await db.blpop(key, timeout);
         connection.write(response === null ? "*-1\r\n" : RESLEncoder.array(response));
+        return;
+      }
+
+      case "TYPE": {
+        if (parts.length !== 2) {
+          connection.write(
+            RESLEncoder.error("ERR wrong number of arguments for 'type' command"),
+          );
+          return;
+        }
+
+        const key = String(parts[1].value);
+        const data = db.type(key);
+
+        connection.write(RESLEncoder.simple(data ?? "none"));
         return;
       }
       default:
