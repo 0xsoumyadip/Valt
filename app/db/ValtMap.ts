@@ -1,11 +1,30 @@
 import ValtList from "./ValtList";
 
+type ValueType =
+  | "string"
+  | "list"
+  | "set"
+  | "hash";
+
 type MapProps = {
   value: string;
   ttl: number | null;
 };
 
-type ValtValue = string | ValtList | MapProps;
+type StringValue = {
+  type: "string";
+  value: MapProps;
+};
+
+type ListValue = {
+  type: "list";
+  value: ValtList;
+};
+
+type ValtValue = StringValue | ListValue | {
+  type: Exclude<ValueType, "string" | "list">;
+  value: unknown;
+};
 
 type BLPopWaiter = {
   resolve: (value: [string, string] | null) => void;
@@ -30,7 +49,7 @@ export class DB {
       time = Date.now() + expiry;
     }
 
-    this.storage.set(key, { value, ttl: time });
+    this.storage.set(key, { type: "string", value: { value, ttl: time } });
   }
 
   get(key: string): string | null {
@@ -40,12 +59,12 @@ export class DB {
       return null;
     }
 
-    if (typeof data === "object" && "ttl" in data) {
-      if (data.ttl !== null && Date.now() >= data.ttl) {
+    if (data.type === "string") {
+      if (data.value.ttl !== null && Date.now() >= data.value.ttl) {
         this.delete(key);
         return null;
       }
-      return "value" in data ? data.value : null;
+      return data.value.value;
     }
 
     return null;
@@ -56,38 +75,38 @@ export class DB {
   }
 
   rpush(key: string, ...value: string[]): number {
-    let list = this.storage.get(key);
-    if (list === undefined) {
-      list = new ValtList();
-      this.storage.set(key, list);
+    let entry = this.storage.get(key);
+    if (entry === undefined) {
+      entry = { type: "list", value: new ValtList() };
+      this.storage.set(key, entry);
     }
 
-    if (!(list instanceof ValtList)) {
+    if (entry.type !== "list") {
       throw new Error(
         "WRONGTYPE Operation against a key holding the wrong type of value",
       );
     }
 
-    const length = list.rpush(...value);
+    const length = entry.value.rpush(...value);
     this.notifyWaiting(key);
     return length;
   }
 
   lpush(key: string, ...value: string[]): number {
-    let list = this.storage.get(key);
+    let entry = this.storage.get(key);
 
-    if (list === undefined) {
-      list = new ValtList();
-      this.storage.set(key, list);
+    if (entry === undefined) {
+      entry = { type: "list", value: new ValtList() };
+      this.storage.set(key, entry);
     }
 
-    if (!(list instanceof ValtList)) {
+    if (entry.type !== "list") {
       throw new Error(
         "WRONGTYPE Operation against a key holding the wrong type of value",
       );
     }
 
-    const length = list.lpush(...value);
+    const length = entry.value.lpush(...value);
     this.notifyWaiting(key);
     return length;
   }
@@ -99,13 +118,13 @@ export class DB {
       return null;
     }
 
-    if (!(entry instanceof ValtList)) {
+    if (entry.type !== "list") {
       throw new Error(
         "WRONGTYPE Operation against a key holding the wrong type of value",
       );
     }
 
-    return entry.lrange(start, stop);
+    return entry.value.lrange(start, stop);
   }
 
   lpop(key: string, itemNumber: number | null = null) {
@@ -115,20 +134,20 @@ export class DB {
       return null;
     }
 
-    if(!(entry instanceof ValtList)) {
+    if (entry.type !== "list") {
       throw new Error(
         "WRONGTPE Operation against a key holding no value"
       )
     }
 
-    return entry.lpop(itemNumber);
+    return entry.value.lpop(itemNumber);
   }
 
   blpop(key: string, timeout: number): Promise<[string, string] | null> {
     const entry = this.storage.get(key);
 
-    if (entry instanceof ValtList) {
-      const value = entry.lpop();
+    if (entry?.type === "list") {
+      const value = entry.value.lpop();
       if (value !== undefined) {
         return Promise.resolve([key, value]);
       }
@@ -175,12 +194,12 @@ export class DB {
     }
 
     const entry = this.storage.get(key);
-    if (!(entry instanceof ValtList)) {
+    if (entry?.type !== "list") {
       return;
     }
 
     while (queue.length > 0) {
-      const value = entry.lpop();
+      const value = entry.value.lpop();
       if (value === undefined) {
         break;
       }
@@ -195,5 +214,24 @@ export class DB {
     if (queue.length === 0) {
       this.waiting.delete(key);
     }
+  }
+
+  type(key: string): ValueType | null {
+    const entry = this.storage.get(key);
+
+    if (entry === undefined) {
+      return null;
+    }
+
+    if (
+      entry.type === "string" &&
+      entry.value.ttl !== null &&
+      Date.now() >= entry.value.ttl
+    ) {
+      this.delete(key);
+      return null;
+    }
+
+    return entry.type;
   }
 }
